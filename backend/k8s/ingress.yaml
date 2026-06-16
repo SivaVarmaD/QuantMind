@@ -1,0 +1,45 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+
+metadata:
+  name: quantmind-ingress
+
+  labels:
+    app: quantmind
+    component: ingress
+
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
+
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+
+spec:
+  tls:
+    - hosts:
+        - api.quantmind.ai
+
+      secretName: quantmind-api-tls
+
+  rules:
+    - host: api.quantmind.ai
+
+      http:
+        paths:
+          - path: /
+
+            pathType: Prefix
+
+            backend:
+              service:
+                name: quantmind-api
+
+                port:
+                  number: 80

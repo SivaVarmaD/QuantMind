@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: quantmind-api
+
+  labels:
+    app: quantmind
+    component: api
+
+spec:
+  replicas: 3
+
+  revisionHistoryLimit: 5
+
+  selector:
+    matchLabels:
+      app: quantmind
+      component: api
+
+  strategy:
+    type: RollingUpdate
+
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
+    metadata:
+      labels:
+        app: quantmind
+        component: api
+
+    spec:
+      serviceAccountName: quantmind-api
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+
+      containers:
+        - name: quantmind-api
+
+          image: quantmind/api:latest
+
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+              name: http
+
+          envFrom:
+            - configMapRef:
+                name: quantmind-config
+
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: quantmind-secrets
+                  key: database-url
+
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: quantmind-secrets
+                  key: jwt-secret-key
+
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: quantmind-secrets
+                  key: redis-password
+                  optional: true
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 30
+
+      terminationGracePeriodSeconds: 30

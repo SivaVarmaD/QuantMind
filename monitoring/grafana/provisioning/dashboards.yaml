@@ -1,0 +1,19 @@
+apiVersion: 1
+
+providers:
+  - name: "QuantMind"
+
+    orgId: 1
+
+    folder: "QuantMind"
+
+    type: file
+
+    disableDeletion: false
+
+    allowUiUpdates: true
+
+    updateIntervalSeconds: 30
+
+    options:
+      path: /var/lib/grafana/dashboards

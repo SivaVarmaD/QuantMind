@@ -1,0 +1,132 @@
+name: QuantMind Tests
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+
+  tests:
+    name: Run Test Suite
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        python-version:
+          - "3.11"
+          - "3.12"
+
+    services:
+
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_DB: quantmind_test
+          POSTGRES_USER: quantmind
+          POSTGRES_PASSWORD: quantmind
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U quantmind"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+
+        ports:
+          - 6379:6379
+
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      ENVIRONMENT: testing
+
+      DATABASE_URL: postgresql://quantmind:quantmind@localhost:5432/quantmind_test
+
+      REDIS_HOST: localhost
+
+      REDIS_PORT: 6379
+
+      JWT_SECRET_KEY: test-secret-key
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+
+        with:
+          path: ~/.cache/pip
+
+          key: >-
+            ${{ runner.os }}-pip-
+            ${{ matrix.python-version }}-
+            ${{ hashFiles('backend/requirements.txt') }}
+
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ matrix.python-version }}-
+
+      - name: Upgrade pip
+        run: |
+          python -m pip install --upgrade pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run formatting checks
+        run: |
+          black --check .
+
+      - name: Run linting
+        run: |
+          flake8 .
+
+      - name: Run type checks
+        run: |
+          mypy quantmind
+
+      - name: Run unit tests
+        run: |
+          pytest \
+            tests \
+            --cov=quantmind \
+            --cov-report=xml \
+            --cov-report=term-missing
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+
+        with:
+          name: coverage-report-py${{ matrix.python-version }}
+
+          path: backend/coverage.xml

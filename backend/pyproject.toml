@@ -1,0 +1,24 @@
+[project]
+name = "quantmind"
+version = "0.1.0"
+
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic>=2",
+    "pydantic-settings>=2",
+    "pandas",
+    "numpy",
+    "redis",
+    "httpx",
+    "tenacity",
+    "langgraph",
+    "langchain",
+    "scikit-learn",
+    "sqlalchemy",
+    "psycopg2-binary",
+    "pytest",
+]
+
+[tool.black]
+line-length = 88

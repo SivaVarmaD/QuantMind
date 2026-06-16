@@ -1,0 +1,108 @@
+name: QuantMind Deploy
+
+on:
+  workflow_run:
+    workflows:
+      - QuantMind Tests
+      - QuantMind Docker
+    types:
+      - completed
+
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: quantmind-api
+  K8S_NAMESPACE: quantmind
+
+jobs:
+  deploy:
+    name: Deploy to Kubernetes
+
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
+
+    runs-on: ubuntu-latest
+
+    environment:
+      name: production
+
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+        with:
+          version: latest
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p ~/.kube
+
+          echo "${KUBECONFIG_CONTENT}" > ~/.kube/config
+
+          chmod 600 ~/.kube/config
+
+        env:
+          KUBECONFIG_CONTENT: >
+            ${{ secrets.KUBECONFIG_CONTENT }}
+
+      - name: Update image tag
+        run: |
+          IMAGE="${REGISTRY}/${GITHUB_REPOSITORY_OWNER}/${IMAGE_NAME}:${GITHUB_SHA}"
+
+          sed -i \
+            "s|image: quantmind/api:latest|image: ${IMAGE}|g" \
+            backend/k8s/deployment.yaml
+
+      - name: Deploy ConfigMap
+        run: |
+          kubectl apply \
+            -n "${K8S_NAMESPACE}" \
+            -f backend/k8s/configmap.yaml
+
+      - name: Deploy Service
+        run: |
+          kubectl apply \
+            -n "${K8S_NAMESPACE}" \
+            -f backend/k8s/service.yaml
+
+      - name: Deploy Ingress
+        run: |
+          kubectl apply \
+            -n "${K8S_NAMESPACE}" \
+            -f backend/k8s/ingress.yaml
+
+      - name: Deploy Application
+        run: |
+          kubectl apply \
+            -n "${K8S_NAMESPACE}" \
+            -f backend/k8s/deployment.yaml
+
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status \
+            deployment/quantmind-api \
+            -n "${K8S_NAMESPACE}" \
+            --timeout=300s
+
+      - name: Verify deployment
+        run: |
+          kubectl get pods \
+            -n "${K8S_NAMESPACE}"
+
+          kubectl get services \
+            -n "${K8S_NAMESPACE}"
+
+          kubectl get ingress \
+            -n "${K8S_NAMESPACE}"
